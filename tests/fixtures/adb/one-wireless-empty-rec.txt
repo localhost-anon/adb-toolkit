@@ -1,0 +1,21 @@
+# tests/fixtures/adb/one-wireless-empty-rec.txt -- one connected wireless
+# device, used only by the adb-rec "empty pulled file" conformance case
+# (rec-empty-recording). Simulates a real-device failure mode where
+# screenrecord never produced any bytes (e.g. exit 218
+# UNASSIGNED_LAYER_STACK because the screen was off): the adb pull still
+# "succeeds" (adb exits 0) but writes a 0-byte local file via
+# @@PULL_SIZE 0@@. adb-rec must detect this and exit 5, not report ok.
+
+### devices -l
+List of devices attached
+192.168.1.50:40001 device product:test model:TestModel device:test
+
+### -s 192.168.1.50:40001 shell screenrecord*
+
+### -s 192.168.1.50:40001 shell pkill -INT screenrecord
+
+### -s 192.168.1.50:40001 pull /sdcard/atk-rec-* *
+/sdcard/atk-rec-x.mp4: 1 file pulled, 0 skipped. 0.0 MB/s (0 bytes in 0.381s)
+@@PULL_SIZE 0@@
+
+### -s 192.168.1.50:40001 shell rm /sdcard/atk-rec-*

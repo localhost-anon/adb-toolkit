@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# adb-connect [common-flags] [--strict] -- resolve + (optionally, strictly)
+# verify the target device; prints its endpoint on stdout, or a JSON device
+# object with --json. Exit codes: 0 ok, 2 usage, 3 device not found,
+# 4 identity mismatch (only when --strict and expectations configured).
+set -u
+
+# shellcheck source=/dev/null
+source "$(dirname "$(realpath "$0")")/lib/common.sh"
+
+usage() {
+  cat <<'EOF'
+usage: adb-connect [--strict] [common-flags]
+  --strict   fail (exit 4) instead of warning on identity mismatch
+EOF
+}
+
+atk_common_flags "$@"
+if [ "$ATK_HELP" = "1" ]; then
+  usage
+  exit 0
+fi
+if [ "$ATK_VERSION" = "1" ]; then
+  echo "adb-toolkit 0.1.0"
+  exit 0
+fi
+
+strict=0
+extra=()
+for a in "${ATK_ARGS[@]+"${ATK_ARGS[@]}"}"; do
+  case "$a" in
+    --strict) strict=1 ;;
+    *) extra+=("$a") ;;
+  esac
+done
+if [ "${#extra[@]}" -gt 0 ]; then
+  atk_die 2 USAGE "adb-connect takes no positional arguments: ${extra[*]}"
+fi
+
+atk_load_config
+
+serial=$(atk_resolve_device)
+rc=$?
+if [ "$rc" -ne 0 ]; then
+  [ -n "$serial" ] && printf '%s\n' "$serial"
+  exit "$rc"
+fi
+
+atk_verify_identity "$serial" "$strict" || true
+
+manufacturer=$("$ADB" -s "$serial" shell getprop ro.product.manufacturer 2>/dev/null | tr -d '\r')
+model=$("$ADB" -s "$serial" shell getprop ro.product.model 2>/dev/null | tr -d '\r')
+android_version=$("$ADB" -s "$serial" shell getprop ro.build.version.release 2>/dev/null | tr -d '\r')
+
+if [ "$ATK_JSON" = "1" ]; then
+  frag=$(printf '"result":{"serial":"%s","endpoint":"%s","manufacturer":"%s","model":"%s","android_version":"%s"}' \
+    "$(atk_json_escape "$serial")" "$(atk_json_escape "$serial")" \
+    "$(atk_json_escape "$manufacturer")" "$(atk_json_escape "$model")" "$(atk_json_escape "$android_version")")
+  atk_emit_json "connect" true "$frag"
+else
+  if [ "$ATK_QUIET" != "1" ]; then
+    echo "connected: $serial ($manufacturer $model, Android $android_version)" >&2
+  fi
+  echo "$serial"
+fi

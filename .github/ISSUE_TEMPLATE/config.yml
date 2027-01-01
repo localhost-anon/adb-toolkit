@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/localhost-anon/adb-toolkit/security/advisories/new
+    about: Report security problems privately, not in a public issue.
+  - name: Get help
+    url: https://github.com/localhost-anon/adb-toolkit/blob/main/SUPPORT.md
+    about: Read what is supported and what a good report contains.

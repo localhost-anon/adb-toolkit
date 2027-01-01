@@ -1,0 +1,9 @@
+[
+  {
+    "name": "shim-works",
+    "adb_fixture": "one-wireless",
+    "command": ["adb", "mdns", "services"],
+    "expected_exit_code": 0,
+    "expected_stdout_regex": "TESTGUID"
+  }
+]

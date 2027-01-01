@@ -1,0 +1,44 @@
+[
+  {
+    "name": "app-launch-happy",
+    "adb_fixture": "one-wireless",
+    "command": ["adb-app", "launch", "com.testcorp.testapp", "--json"],
+    "expected_exit_code": 0,
+    "expected_stdout_json_subset": {
+      "schema_version": "1.0",
+      "ok": true,
+      "result": { "action": "launch", "package": "com.testcorp.testapp" }
+    }
+  },
+  {
+    "name": "app-list-happy",
+    "adb_fixture": "one-wireless",
+    "command": ["adb-app", "list"],
+    "expected_exit_code": 0,
+    "expected_stdout_regex": "com.testcorp.testapp"
+  },
+  {
+    "name": "app-device-not-found",
+    "adb_fixture": "no-devices",
+    "command": ["adb-app", "launch", "com.testcorp.testapp"],
+    "expected_exit_code": 3
+  },
+  {
+    "name": "app-missing-subcommand",
+    "adb_fixture": "one-wireless",
+    "command": ["adb-app"],
+    "expected_exit_code": 2
+  },
+  {
+    "name": "app-missing-package",
+    "adb_fixture": "one-wireless",
+    "command": ["adb-app", "launch"],
+    "expected_exit_code": 2
+  },
+  {
+    "name": "app-bad-package",
+    "adb_fixture": "one-wireless",
+    "command": ["adb-app", "launch", "not-a-package"],
+    "expected_exit_code": 2
+  }
+]

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# bin/debloat -- thin wrapper so debloat resolves via the standard bin/ PATH
+# prepend used by tests/conformance/run.sh (and by end users who add bin/ to
+# PATH). Delegates to the real implementation in debloat/debloat.sh.
+set -u
+SELF_DIR=$(cd "$(dirname "$(realpath "$0")")" && pwd)
+exec "$SELF_DIR/../debloat/debloat.sh" "$@"

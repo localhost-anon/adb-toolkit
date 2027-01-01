@@ -1,0 +1,16 @@
+# Deterministic 4-package list used only by conformance/unit tests (see
+# tests/fixtures/adb/debloat-device.txt for the matching shim fixture).
+# Not a real-device debloat list -- do not use with a real adb target.
+
+# Present, currently enabled; disable succeeds in the fixture.
+com.test.willdisable
+
+# Already disabled on the fixture device before apply runs.
+com.test.alreadydisabled
+
+# Not installed on the fixture device (absent from -3/-d/-e listings).
+com.test.absent
+
+# Present, currently enabled; disable fails in the fixture (drives the
+# partial-success/exit-6 case).
+com.test.willfail

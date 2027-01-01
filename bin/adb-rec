@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# adb-rec [--seconds N] [--bit-rate N] [--size WxH] [--outfile PATH]
+# [common-flags] -- record the device screen remotely, pull it locally, then
+# delete the remote copy on success. Exit codes: 0 ok, 2 usage,
+# 3 device not found, 5 adb failure (pull failed; remote file left in place).
+set -u
+
+# shellcheck source=/dev/null
+source "$(dirname "$(realpath "$0")")/lib/common.sh"
+
+usage() {
+  cat <<'EOF'
+usage: adb-rec [--seconds N] [--bit-rate N] [--size WxH] [--outfile PATH] [common-flags]
+  --seconds N    recording duration, 1-180 (default: 10)
+  --bit-rate N   bits per second passed to screenrecord (default: 4000000)
+  --size WxH     recording resolution passed to screenrecord (e.g. 1280x720)
+  --outfile PATH local path to write the mp4 to (default: ./recording.mp4)
+EOF
+}
+
+atk_common_flags "$@"
+if [ "$ATK_HELP" = "1" ]; then usage; exit 0; fi
+if [ "$ATK_VERSION" = "1" ]; then echo "adb-toolkit 0.1.0"; exit 0; fi
+
+seconds=10
+bit_rate=4000000
+size=""
+outfile="recording.mp4"
+extra=()
+mode=""
+for a in "${ATK_ARGS[@]+"${ATK_ARGS[@]}"}"; do
+  if [ -n "$mode" ]; then
+    case "$mode" in
+      seconds) seconds="$a" ;;
+      bit_rate) bit_rate="$a" ;;
+      size) size="$a" ;;
+      outfile) outfile="$a" ;;
+    esac
+    mode=""
+    continue
+  fi
+  case "$a" in
+    --seconds) mode=seconds ;;
+    --seconds=*) seconds="${a#--seconds=}" ;;
+    --bit-rate) mode=bit_rate ;;
+    --bit-rate=*) bit_rate="${a#--bit-rate=}" ;;
+    --size) mode=size ;;
+    --size=*) size="${a#--size=}" ;;
+    --outfile) mode=outfile ;;
+    --outfile=*) outfile="${a#--outfile=}" ;;
+    *) extra+=("$a") ;;
+  esac
+done
+if [ -n "$mode" ]; then atk_die 2 USAGE "--$mode requires a value"; fi
+if [ "${#extra[@]}" -gt 0 ]; then atk_die 2 USAGE "adb-rec: unexpected argument(s): ${extra[*]}"; fi
+
+case "$seconds" in
+  '' | *[!0-9]*) atk_die 2 USAGE "--seconds must be a positive integer: $seconds" ;;
+esac
+if [ "$seconds" -lt 1 ] || [ "$seconds" -gt 180 ]; then
+  atk_die 2 USAGE "--seconds must be between 1 and 180: $seconds"
+fi
+case "$bit_rate" in
+  '' | *[!0-9]*) atk_die 2 USAGE "--bit-rate must be a positive integer: $bit_rate" ;;
+esac
+if [ -n "$size" ]; then
+  size_w="${size%%x*}"
+  size_h="${size#*x}"
+  case "$size" in
+    *x*x*) atk_die 2 USAGE "--size must match WxH: $size" ;;
+    *x*) ;;
+    *) atk_die 2 USAGE "--size must match WxH: $size" ;;
+  esac
+  case "$size_w" in '' | *[!0-9]*) atk_die 2 USAGE "--size must match WxH: $size" ;; esac
+  case "$size_h" in '' | *[!0-9]*) atk_die 2 USAGE "--size must match WxH: $size" ;; esac
+fi
+
+serial=$(atk_resolve_device)
+rc=$?
+if [ "$rc" -ne 0 ]; then
+  [ -n "$serial" ] && printf '%s\n' "$serial"
+  exit "$rc"
+fi
+
+remote="/sdcard/atk-rec-$$-$RANDOM.mp4"
+size_flag=""
+[ -n "$size" ] && size_flag="--size $size "
+
+# Run screenrecord as a single FOREGROUND blocking `adb shell` invocation so
+# it actually records: a separate "start in background, echo the pid, let
+# the shell invocation exit" trick (the previous approach) leaves the
+# remote screenrecord process orphaned once that shell exits, and on real
+# devices the orphan is SIGHUP'd and dies -- producing a silent 0-byte
+# recording. screenrecord self-terminates at --time-limit, so no manual
+# sleep+kill of a backgrounded pid is needed on the happy path.
+#
+# The command is still launched via a LOCAL background job (bash `&` +
+# `wait`) purely so Ctrl-C/SIGINT/SIGTERM delivered to this script can be
+# trapped and handled here instead of also hitting the local adb client
+# (when job control is off, as it is in a non-interactive script, bash
+# makes asynchronous commands ignore SIGINT/SIGQUIT). On interrupt we send
+# a *separate* adb invocation telling the remote screenrecord to stop
+# gracefully (SIGINT), which finalizes the mp4 container so the partial
+# recording is still pullable, then let the original foreground shell
+# invocation finish on its own.
+"$ADB" -s "$serial" shell "screenrecord --bit-rate $bit_rate ${size_flag}--time-limit $seconds $remote" >/dev/null 2>&1 &
+adb_pid=$!
+
+cleanup_int() {
+  "$ADB" -s "$serial" shell pkill -INT screenrecord >/dev/null 2>&1 || true
+}
+trap cleanup_int INT TERM
+
+wait "$adb_pid"
+trap - INT TERM
+
+if ! "$ADB" -s "$serial" pull "$remote" "$outfile" >/dev/null 2>&1; then
+  atk_die 5 ADB_FAILURE "failed to pull recording from $remote"
+fi
+
+# Second half of the bug: a pull can "succeed" (adb exits 0) while writing
+# an empty local file -- e.g. screenrecord failed on-device (exit 218
+# UNASSIGNED_LAYER_STACK when the screen is off) and never produced any
+# remote bytes. Never report ok:true for that.
+if [ ! -s "$outfile" ]; then
+  rm -f "$outfile" 2>/dev/null || true
+  atk_die 5 ADB_FAILURE "recording failed (empty file — is the screen on?)"
+fi
+
+"$ADB" -s "$serial" shell rm "$remote" >/dev/null 2>&1 || true
+
+if [ "$ATK_JSON" = "1" ]; then
+  frag=$(printf '"result":{"serial":"%s","outfile":"%s","seconds":%s,"size":"%s"}' \
+    "$(atk_json_escape "$serial")" "$(atk_json_escape "$outfile")" "$seconds" "$(atk_json_escape "$size")")
+  atk_emit_json "rec" true "$frag"
+else
+  echo "saved: $outfile"
+fi

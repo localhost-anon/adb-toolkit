@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# adb-shot [--outfile PATH] [--force] [common-flags] -- capture a screenshot
+# from the resolved device to a local PNG file.
+# Exit codes: 0 ok, 2 usage, 3 device not found, 11 local fs failure
+# (outfile exists and --force not given).
+set -u
+
+# shellcheck source=/dev/null
+source "$(dirname "$(realpath "$0")")/lib/common.sh"
+
+usage() {
+  cat <<'EOF'
+usage: adb-shot [--outfile PATH] [--force] [common-flags]
+  --outfile PATH  local path to write the PNG to
+                  (default: $ADB_TOOLKIT_OUT/shot-YYYYmmdd-HHMMSS.png, or
+                  ./shot-YYYYmmdd-HHMMSS.png if ADB_TOOLKIT_OUT is unset)
+  --force         overwrite outfile if it already exists
+EOF
+}
+
+atk_common_flags "$@"
+if [ "$ATK_HELP" = "1" ]; then
+  usage
+  exit 0
+fi
+if [ "$ATK_VERSION" = "1" ]; then
+  echo "adb-toolkit 0.1.0"
+  exit 0
+fi
+
+outfile=""
+extra=()
+skip_next=0
+for a in "${ATK_ARGS[@]+"${ATK_ARGS[@]}"}"; do
+  if [ "$skip_next" = "1" ]; then
+    outfile="$a"
+    skip_next=0
+    continue
+  fi
+  case "$a" in
+    --outfile) skip_next=1 ;;
+    --outfile=*) outfile="${a#--outfile=}" ;;
+    *) extra+=("$a") ;;
+  esac
+done
+if [ "$skip_next" = "1" ]; then
+  atk_die 2 USAGE "--outfile requires a value"
+fi
+if [ "${#extra[@]}" -gt 0 ]; then
+  atk_die 2 USAGE "adb-shot: unexpected argument(s): ${extra[*]}"
+fi
+# --force is a common flag (ATK_FORCE, parsed by atk_common_flags).
+
+if [ -z "$outfile" ]; then
+  outfile="${ADB_TOOLKIT_OUT:-.}/shot-$(date +%Y%m%d-%H%M%S).png"
+fi
+
+if [ -e "$outfile" ] && [ "${ATK_FORCE:-0}" != "1" ]; then
+  atk_die 11 LOCAL_FS "outfile already exists (use --force to overwrite): $outfile"
+fi
+
+serial=$(atk_resolve_device)
+rc=$?
+if [ "$rc" -ne 0 ]; then
+  [ -n "$serial" ] && printf '%s\n' "$serial"
+  exit "$rc"
+fi
+
+if ! "$ADB" -s "$serial" exec-out screencap -p >"$outfile" 2>/dev/null; then
+  atk_die 5 ADB_FAILURE "screencap failed on device $serial"
+fi
+
+if [ "$ATK_JSON" = "1" ]; then
+  frag=$(printf '"result":{"serial":"%s","outfile":"%s"}' \
+    "$(atk_json_escape "$serial")" "$(atk_json_escape "$outfile")")
+  atk_emit_json "shot" true "$frag"
+else
+  echo "saved: $outfile"
+fi

@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# tests/shim/adb — fake `adb` binary for conformance/unit testing.
+#
+# SHIM PROTOCOL (binding contract for Tasks 1-4; keep bash and adb.ps1 in sync):
+#   - Selects a fixture file: $ADB_FIXTURE=<name> -> tests/fixtures/adb/<name>.txt
+#     (resolved relative to this script's own directory: ../fixtures/adb/<name>.txt).
+#     If ADB_FIXTURE is unset/empty, or the fixture file does not exist, exit 1
+#     with "error: no fixture selected" / "error: fixture not found: <name>" on stderr.
+#   - The fixture file is line-oriented, split into blocks:
+#       ### <argv-match-glob>
+#       <stdout line 1>
+#       <stdout line 2>
+#       ...
+#     Each block starts with a line beginning "### " followed by a glob pattern
+#     matched against the shim's argv joined with single spaces ("$*"), using
+#     bash `case` glob semantics (so "*" and "?" work; match must be exact
+#     otherwise, i.e. the whole joined argv must match the whole pattern).
+#     Every line after a "### " header, up to (not including) the next "### "
+#     header or EOF, is replayed verbatim to stdout (blank lines included).
+#     Blocks are tried in file order; first match wins.
+#   - If no block's pattern matches argv: exit 1, stderr:
+#       "error: unmatched adb argv: <argv joined with spaces>"
+#   - On a match: stdout = the block body, exit code 0.
+#   - Every invocation (regardless of match/no-match) is logged: if
+#     $ADB_SHIM_LOG is set, one line is appended to that file containing all
+#     argv joined by TAB characters (no trailing fields, no quoting).
+#
+# EXTENDED DIRECTIVES (Task 2, additive -- keep run.ps1/adb.ps1 shim in sync):
+# a matched block's body may contain two special marker lines, recognized
+# verbatim (not printed to any stream):
+#   @@EXIT <n>@@    -- sets this invocation's exit code to <n> (default 0).
+#   @@STDERR@@      -- every body line AFTER this marker is written to
+#                      stderr instead of stdout (one-way switch per block).
+#   @@PULL_SIZE <n>@@ -- on a matched block (typically an `adb pull ...`
+#                      invocation), write an <n>-byte file to this
+#                      invocation's LAST argv element (the pull's local
+#                      destination path) after the block's stdout is
+#                      replayed. n=0 creates an empty file. Lets conformance
+#                      cases simulate a real device pull's local side
+#                      effect (the shim otherwise never touches disk).
+#
+# bash 3.2 COMPATIBILITY REQUIRED (macOS system bash is 3.2): no associative
+# arrays, no `mapfile`/`readarray`, no `${var,,}`. This constraint binds every
+# bash file in this repo (see plan Global Constraints / Task 0 brief).
+
+set -u
+
+self_dir=$(cd "$(dirname "$0")" && pwd)
+fixture_dir="$self_dir/../fixtures/adb"
+
+argv_joined="$*"
+
+if [ -n "${ADB_SHIM_LOG:-}" ]; then
+  out=""
+  for a in "$@"; do
+    if [ -z "$out" ]; then out="$a"; else out="$out	$a"; fi
+  done
+  printf '%s\n' "$out" >>"$ADB_SHIM_LOG"
+fi
+
+if [ -z "${ADB_FIXTURE:-}" ]; then
+  echo "error: no fixture selected" >&2
+  exit 1
+fi
+
+fixture_file="$fixture_dir/$ADB_FIXTURE.txt"
+if [ ! -f "$fixture_file" ]; then
+  echo "error: fixture not found: $ADB_FIXTURE" >&2
+  exit 1
+fi
+
+matched=0
+found=0
+pattern=""
+exit_code=0
+to_stderr=0
+pull_size=""
+while IFS= read -r line || [ -n "$line" ]; do
+  case "$line" in
+    "### "*)
+      pattern="${line#\#\#\# }"
+      if [ "$found" = "1" ]; then
+        matched=0
+      else
+        case "$argv_joined" in
+          $pattern) matched=1; found=1; exit_code=0; to_stderr=0 ;;
+          *) matched=0 ;;
+        esac
+      fi
+      ;;
+    "@@EXIT "*"@@")
+      if [ "$matched" = "1" ]; then
+        exit_code="${line#@@EXIT }"
+        exit_code="${exit_code%@@}"
+      fi
+      ;;
+    "@@STDERR@@")
+      if [ "$matched" = "1" ]; then
+        to_stderr=1
+      fi
+      ;;
+    "@@PULL_SIZE "*"@@")
+      if [ "$matched" = "1" ]; then
+        pull_size="${line#@@PULL_SIZE }"
+        pull_size="${pull_size%@@}"
+      fi
+      ;;
+    *)
+      if [ "$matched" = "1" ]; then
+        if [ "$to_stderr" = "1" ]; then
+          printf '%s\n' "$line" >&2
+        else
+          printf '%s\n' "$line"
+        fi
+      fi
+      ;;
+  esac
+done <"$fixture_file"
+
+if [ "$found" = "1" ]; then
+  if [ -n "$pull_size" ]; then
+    dest=""
+    for a in "$@"; do dest="$a"; done
+    if [ -n "$dest" ]; then
+      if [ "$pull_size" -gt 0 ] 2>/dev/null; then
+        head -c "$pull_size" /dev/zero >"$dest" 2>/dev/null || : >"$dest"
+      else
+        : >"$dest"
+      fi
+    fi
+  fi
+  exit "$exit_code"
+fi
+
+echo "error: unmatched adb argv: $argv_joined" >&2
+exit 1

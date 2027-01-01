@@ -1,0 +1,57 @@
+### mdns services
+List of discovered mdns services
+adb-TESTGUID-abcdef	_adb-tls-connect._tcp	192.168.1.50:40001
+
+### devices -l
+List of devices attached
+192.168.1.50:40001 device product:test model:TestModel device:test
+
+### -s 192.168.1.50:40001 shell getprop ro.product.manufacturer
+TestCorp
+
+### -s 192.168.1.50:40001 shell getprop ro.product.model
+TestModel
+
+### -s 192.168.1.50:40001 shell getprop ro.build.version.release
+16
+
+### -s 192.168.1.50:40001 shell getprop ro.build.fingerprint
+testcorp/test/16:16/TEST.240101.001/1234567:user/release-keys
+
+### -s 192.168.1.50:40001 shell monkey -p com.testcorp.testapp -c android.intent.category.LAUNCHER 1
+Events injected: 1
+
+### -s 192.168.1.50:40001 shell am force-stop com.testcorp.testapp
+
+### -s 192.168.1.50:40001 shell dumpsys package com.testcorp.testapp
+Package [com.testcorp.testapp] (abcdef12):
+  versionName=1.2.3
+  userId=10123
+    State{abcdef abcdef}
+      enabled=true
+
+### -s 192.168.1.50:40001 shell pm list packages -3
+package:com.testcorp.testapp
+package:com.other.thing
+
+### -s 192.168.1.50:40001 exec-out screencap -p
+FAKEPNGBYTESLINE1
+FAKEPNGBYTESLINE2
+
+### -s 192.168.1.50:40001 shell screenrecord*
+
+### -s 192.168.1.50:40001 shell pkill -INT screenrecord
+
+### -s 192.168.1.50:40001 pull /sdcard/atk-rec-* *
+/sdcard/atk-rec-x.mp4: 1 file pulled, 0 skipped. 5.0 MB/s (2000000 bytes in 0.381s)
+@@PULL_SIZE 2000000@@
+
+### -s 192.168.1.50:40001 shell rm /sdcard/atk-rec-*
+
+### -s 192.168.1.50:40001 pull /sdcard/DCIM *
+/sdcard/DCIM/: 2 files pulled, 0 skipped. 5.0 MB/s (2000000 bytes in 0.381s)
+
+### -s 192.168.1.50:40001 pull /nope *
+@@STDERR@@
+adb: error: remote object '/nope' does not exist
+@@EXIT 1@@

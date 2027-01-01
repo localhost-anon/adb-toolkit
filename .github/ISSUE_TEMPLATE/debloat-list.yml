@@ -1,0 +1,82 @@
+name: Debloat list contribution
+description: Propose a new or updated per-device debloat list.
+title: "[debloat-list]: "
+labels: ["debloat-list"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Debloat lists are the highest-trust content in this repo — see
+        [CONTRIBUTING.md](../../CONTRIBUTING.md#contributing-to-a-debloat-list)
+        for the full requirements before filling this in. **No personal
+        device identifiers** (serials, GUIDs, IMEIs) anywhere below —
+        model name and Android/skin version only.
+  - type: input
+    id: vendor-skin
+    attributes:
+      label: Vendor / skin
+      description: "e.g. samsung/oneui, google/pixel, xiaomi/miui"
+      placeholder: "vendor/skin"
+    validations:
+      required: true
+  - type: textarea
+    id: packages
+    attributes:
+      label: Packages, with purpose and effect of disabling each
+      description: >
+        One package per line, each preceded by a comment describing what
+        it is and what disabling it via `pm disable-user` actually does.
+        This is exactly what will go into the list file's `#` comments.
+      render: text
+      placeholder: |
+        # Facebook app. Preinstalled/carrier-bundled Facebook client.
+        # Disabling removes the app and its launcher icon; no OS function
+        # depends on it.
+        com.facebook.katana
+    validations:
+      required: true
+  - type: input
+    id: tested-models
+    attributes:
+      label: Device model(s) tested on
+      description: Model name only — no serials/GUIDs/IMEIs.
+      placeholder: "e.g. Galaxy S25 Ultra"
+    validations:
+      required: true
+  - type: input
+    id: android-range
+    attributes:
+      label: Android / OEM-skin version(s) tested
+      placeholder: "Android 15-16, One UI 7"
+    validations:
+      required: true
+  - type: checkboxes
+    id: restore-verified
+    attributes:
+      label: Restore verification
+      options:
+        - label: >
+            I ran `debloat plan` → `apply` → `restore` on the tested device
+            and confirmed the device returned to its exact pre-apply state
+            (including that a package I had already disabled myself before
+            `apply` stayed disabled after `restore`).
+          required: true
+  - type: checkboxes
+    id: mit-grant
+    attributes:
+      label: License
+      options:
+        - label: >
+            I agree this contribution is licensed under this repository's
+            MIT license, and that I have the right to contribute it.
+          required: true
+  - type: checkboxes
+    id: no-pii
+    attributes:
+      label: Privacy
+      options:
+        - label: >
+            This submission contains no personal identifiers (device
+            serials, GUIDs, IMEIs, IPs/MACs, hostnames, or local file
+            paths).
+          required: true

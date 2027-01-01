@@ -1,0 +1,147 @@
+[
+  {
+    "name": "rec-happy",
+    "adb_fixture": "one-wireless",
+    "command": [
+      "adb-rec",
+      "--seconds",
+      "1",
+      "--outfile",
+      "out.mp4",
+      "--json"
+    ],
+    "expected_exit_code": 0,
+    "expected_stdout_json_subset": {
+      "schema_version": "1.0",
+      "ok": true,
+      "result": {
+        "outfile": "out.mp4",
+        "seconds": 1
+      }
+    },
+    "expected_output_file": {
+      "path": "out.mp4",
+      "min_bytes": 1
+    }
+  },
+  {
+    "name": "rec-device-not-found",
+    "adb_fixture": "no-devices",
+    "command": [
+      "adb-rec",
+      "--seconds",
+      "1"
+    ],
+    "expected_exit_code": 3
+  },
+  {
+    "name": "rec-bad-seconds",
+    "adb_fixture": "one-wireless",
+    "command": [
+      "adb-rec",
+      "--seconds",
+      "abc"
+    ],
+    "expected_exit_code": 2
+  },
+  {
+    "name": "rec-seconds-out-of-range",
+    "adb_fixture": "one-wireless",
+    "command": [
+      "adb-rec",
+      "--seconds",
+      "181"
+    ],
+    "expected_exit_code": 2
+  },
+  {
+    "name": "rec-bad-bit-rate",
+    "adb_fixture": "one-wireless",
+    "command": [
+      "adb-rec",
+      "--seconds",
+      "1",
+      "--bit-rate",
+      "abc"
+    ],
+    "expected_exit_code": 2
+  },
+  {
+    "name": "rec-size-happy",
+    "adb_fixture": "one-wireless",
+    "command": [
+      "adb-rec",
+      "--seconds",
+      "1",
+      "--outfile",
+      "out.mp4",
+      "--size",
+      "1280x720",
+      "--json"
+    ],
+    "expected_exit_code": 0,
+    "expected_stdout_json_subset": {
+      "schema_version": "1.0",
+      "ok": true,
+      "result": {
+        "outfile": "out.mp4",
+        "seconds": 1,
+        "size": "1280x720"
+      }
+    },
+    "expected_output_file": {
+      "path": "out.mp4",
+      "min_bytes": 1
+    }
+  },
+  {
+    "name": "rec-bad-size",
+    "adb_fixture": "one-wireless",
+    "command": [
+      "adb-rec",
+      "--seconds",
+      "1",
+      "--size",
+      "12x"
+    ],
+    "expected_exit_code": 2
+  },
+  {
+    "name": "rec-no-size-json",
+    "adb_fixture": "one-wireless",
+    "command": [
+      "adb-rec",
+      "--seconds",
+      "1",
+      "--outfile",
+      "out.mp4",
+      "--json"
+    ],
+    "expected_exit_code": 0,
+    "expected_stdout_json_subset": {
+      "schema_version": "1.0",
+      "ok": true,
+      "result": {
+        "outfile": "out.mp4",
+        "seconds": 1,
+        "size": ""
+      }
+    },
+    "expected_output_file": {
+      "path": "out.mp4",
+      "min_bytes": 1
+    }
+  },
+  {
+    "name": "rec-empty-recording",
+    "adb_fixture": "one-wireless-empty-rec",
+    "command": [
+      "adb-rec",
+      "--seconds",
+      "1",
+      "--outfile",
+      "out.mp4"
+    ],
+    "expected_exit_code": 5
+  }
+]

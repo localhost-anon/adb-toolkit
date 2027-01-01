@@ -1,0 +1,314 @@
+[
+  {
+    "name": "debloat-plan-happy",
+    "adb_fixture": "debloat-device",
+    "command": [
+      "debloat",
+      "plan",
+      "test/mini",
+      "--json"
+    ],
+    "expected_exit_code": 0,
+    "expected_stdout_json_subset": {
+      "ok": true,
+      "result": {
+        "action": "plan",
+        "list_name": "test/mini",
+        "packages": [
+          {
+            "package": "com.test.willdisable",
+            "state_before": "enabled",
+            "disposition": "will_disable"
+          },
+          {
+            "package": "com.test.alreadydisabled",
+            "state_before": "disabled",
+            "disposition": "already_disabled"
+          },
+          {
+            "package": "com.test.absent",
+            "state_before": "absent",
+            "disposition": "absent"
+          },
+          {
+            "package": "com.test.willfail",
+            "state_before": "enabled",
+            "disposition": "will_disable"
+          }
+        ]
+      }
+    },
+    "expected_shim_log_not_contains": [
+      "disable-user"
+    ]
+  },
+  {
+    "name": "debloat-apply-no-yes-requires-confirmation",
+    "adb_fixture": "debloat-device",
+    "command": [
+      "debloat",
+      "apply",
+      "test/mini"
+    ],
+    "expected_exit_code": 8,
+    "expected_shim_log_not_contains": [
+      "disable-user"
+    ]
+  },
+  {
+    "name": "debloat-apply-yes-partial-success",
+    "adb_fixture": "debloat-device",
+    "command": [
+      "debloat",
+      "apply",
+      "test/mini",
+      "--yes",
+      "--json"
+    ],
+    "expected_exit_code": 6,
+    "expected_stdout_json_subset": {
+      "ok": false,
+      "result": {
+        "action": "apply",
+        "list_name": "test/mini",
+        "state_changed": true
+      }
+    },
+    "expected_stdout_regex": "\"tx_id\":\"[0-9]{8}T[0-9]{6}Z\"",
+    "expected_shim_log_contains": [
+      "shell\tpm\tdisable-user\t--user\t0\tcom.test.willdisable",
+      "shell\tpm\tdisable-user\t--user\t0\tcom.test.willfail"
+    ]
+  },
+  {
+    "name": "debloat-apply-dry-run-no-mutation",
+    "adb_fixture": "debloat-device",
+    "command": [
+      "debloat",
+      "apply",
+      "test/mini",
+      "--dry-run",
+      "--yes",
+      "--json"
+    ],
+    "expected_exit_code": 0,
+    "expected_stdout_json_subset": {
+      "ok": true,
+      "result": {
+        "action": "apply",
+        "dry_run": true,
+        "will_disable_count": 2
+      }
+    },
+    "expected_shim_log_not_contains": [
+      "disable-user"
+    ]
+  },
+  {
+    "name": "debloat-restore-latest-only-restores-previously-enabled",
+    "adb_fixture": "debloat-device",
+    "command": [
+      "debloat",
+      "restore",
+      "latest",
+      "--yes"
+    ],
+    "pre_files": [
+      {
+        "path": ".home/Library/Caches/adb-toolkit/state/2456089509/20260101T000000Z.tsv",
+        "content": "# tx_id=20260101T000000Z timestamp=20260101T000000Z profile= serial_hash=2456089509 manufacturer=TestCorp model=TestModel android_version=16 fingerprint=testcorp/test/16:16/TEST.240101.001/1234567:user/release-keys user=0 list_name=test/mini list_sha256=deadbeef\ncom.test.willdisable\tenabled\tdisable\tok\ncom.test.alreadydisabled\tdisabled\tskip\talready_disabled\ncom.test.willfail\tenabled\tdisable\tfail\ncom.test.absent\tabsent\tskip\tabsent\n"
+      },
+      {
+        "path": ".home/.cache/adb-toolkit/state/2456089509/20260101T000000Z.tsv",
+        "content": "# tx_id=20260101T000000Z timestamp=20260101T000000Z profile= serial_hash=2456089509 manufacturer=TestCorp model=TestModel android_version=16 fingerprint=testcorp/test/16:16/TEST.240101.001/1234567:user/release-keys user=0 list_name=test/mini list_sha256=deadbeef\ncom.test.willdisable\tenabled\tdisable\tok\ncom.test.alreadydisabled\tdisabled\tskip\talready_disabled\ncom.test.willfail\tenabled\tdisable\tfail\ncom.test.absent\tabsent\tskip\tabsent\n"
+      }
+    ],
+    "expected_exit_code": 0,
+    "expected_shim_log_contains": [
+      "shell\tpm\tenable\t--user\t0\tcom.test.willdisable",
+      "shell\tpm\tenable\t--user\t0\tcom.test.willfail"
+    ],
+    "expected_shim_log_not_contains": [
+      "shell\tpm\tenable\t--user\t0\tcom.test.alreadydisabled"
+    ]
+  },
+  {
+    "name": "debloat-apply-identity-mismatch-refuses",
+    "adb_fixture": "debloat-device",
+    "command": [
+      "debloat",
+      "apply",
+      "test/mini",
+      "--yes",
+      "--config",
+      "my.conf"
+    ],
+    "expected_exit_code": 4,
+    "pre_files": [
+      {
+        "path": "my.conf",
+        "content": "EXPECTED_MODEL=OtherModel\n"
+      }
+    ],
+    "expected_shim_log_not_contains": [
+      "shell\tpm\tdisable-user"
+    ]
+  },
+  {
+    "name": "debloat-apply-identity-mismatch-force",
+    "adb_fixture": "debloat-device",
+    "command": [
+      "debloat",
+      "apply",
+      "test/mini",
+      "--yes",
+      "--config",
+      "my.conf",
+      "--force"
+    ],
+    "expected_exit_code": 6,
+    "pre_files": [
+      {
+        "path": "my.conf",
+        "content": "EXPECTED_MODEL=OtherModel\n"
+      }
+    ],
+    "expected_shim_log_contains": [
+      "shell\tpm\tdisable-user"
+    ]
+  },
+  {
+    "name": "debloat-apply-missing-config-refuses",
+    "adb_fixture": "debloat-device",
+    "command": [
+      "debloat",
+      "apply",
+      "test/mini",
+      "--yes",
+      "--config",
+      "my.conf"
+    ],
+    "expected_exit_code": 2,
+    "expected_shim_log_not_contains": [
+      "shell\tpm\tdisable-user"
+    ]
+  },
+  {
+    "name": "debloat-apply-malformed-config-refuses",
+    "adb_fixture": "debloat-device",
+    "command": [
+      "debloat",
+      "apply",
+      "test/mini",
+      "--yes",
+      "--config",
+      "my.conf"
+    ],
+    "expected_exit_code": 2,
+    "pre_files": [
+      {
+        "path": "my.conf",
+        "content": "NOT A CONFIG\n"
+      }
+    ],
+    "expected_shim_log_not_contains": [
+      "shell\tpm\tdisable-user"
+    ]
+  },
+  {
+    "name": "debloat-restore-model-changed-refuses",
+    "adb_fixture": "debloat-device",
+    "command": [
+      "debloat",
+      "restore",
+      "latest",
+      "--yes"
+    ],
+    "pre_files": [
+      {
+        "path": ".home/Library/Caches/adb-toolkit/state/2456089509/20260101T000000Z.tsv",
+        "content": "# tx_id=20260101T000000Z timestamp=20260101T000000Z profile= serial_hash=2456089509 manufacturer=TestCorp model=OtherModel android_version=16 fingerprint=testcorp/test/16:16/TEST.240101.001/1234567:user/release-keys user=0 list_name=test/mini list_sha256=deadbeef\ncom.test.willdisable\tenabled\tdisable\tok\ncom.test.alreadydisabled\tdisabled\tskip\talready_disabled\ncom.test.willfail\tenabled\tdisable\tfail\ncom.test.absent\tabsent\tskip\tabsent\n"
+      },
+      {
+        "path": ".home/.cache/adb-toolkit/state/2456089509/20260101T000000Z.tsv",
+        "content": "# tx_id=20260101T000000Z timestamp=20260101T000000Z profile= serial_hash=2456089509 manufacturer=TestCorp model=OtherModel android_version=16 fingerprint=testcorp/test/16:16/TEST.240101.001/1234567:user/release-keys user=0 list_name=test/mini list_sha256=deadbeef\ncom.test.willdisable\tenabled\tdisable\tok\ncom.test.alreadydisabled\tdisabled\tskip\talready_disabled\ncom.test.willfail\tenabled\tdisable\tfail\ncom.test.absent\tabsent\tskip\tabsent\n"
+      }
+    ],
+    "expected_exit_code": 4,
+    "expected_shim_log_not_contains": [
+      "shell\tpm\tenable"
+    ]
+  },
+  {
+    "name": "debloat-restore-no-recorded-identity-refuses",
+    "adb_fixture": "debloat-device",
+    "command": [
+      "debloat",
+      "restore",
+      "latest",
+      "--yes"
+    ],
+    "pre_files": [
+      {
+        "path": ".home/Library/Caches/adb-toolkit/state/2456089509/20260101T000000Z.tsv",
+        "content": "# tx_id=20260101T000000Z timestamp=20260101T000000Z profile= manufacturer=TestCorp model=TestModel android_version=16 fingerprint=testcorp/test/16:16/TEST.240101.001/1234567:user/release-keys user=0 list_name=test/mini list_sha256=deadbeef\ncom.test.willdisable\tenabled\tdisable\tok\ncom.test.alreadydisabled\tdisabled\tskip\talready_disabled\ncom.test.willfail\tenabled\tdisable\tfail\ncom.test.absent\tabsent\tskip\tabsent\n"
+      },
+      {
+        "path": ".home/.cache/adb-toolkit/state/2456089509/20260101T000000Z.tsv",
+        "content": "# tx_id=20260101T000000Z timestamp=20260101T000000Z profile= manufacturer=TestCorp model=TestModel android_version=16 fingerprint=testcorp/test/16:16/TEST.240101.001/1234567:user/release-keys user=0 list_name=test/mini list_sha256=deadbeef\ncom.test.willdisable\tenabled\tdisable\tok\ncom.test.alreadydisabled\tdisabled\tskip\talready_disabled\ncom.test.willfail\tenabled\tdisable\tfail\ncom.test.absent\tabsent\tskip\tabsent\n"
+      }
+    ],
+    "expected_exit_code": 4,
+    "expected_shim_log_not_contains": [
+      "shell\tpm\tenable"
+    ]
+  },
+  {
+    "name": "debloat-restore-second-hash-token-ignored",
+    "adb_fixture": "debloat-device",
+    "command": [
+      "debloat",
+      "restore",
+      "latest",
+      "--yes"
+    ],
+    "pre_files": [
+      {
+        "path": ".home/Library/Caches/adb-toolkit/state/2456089509/20260101T000000Z.tsv",
+        "content": "# tx_id=20260101T000000Z timestamp=20260101T000000Z profile= serial_hash=1 manufacturer=TestCorp model=TestModel android_version=16 fingerprint=testcorp/test/16:16/TEST.240101.001/1234567:user/release-keys serial_hash=2456089509 user=0 list_name=test/mini list_sha256=deadbeef\ncom.test.willdisable\tenabled\tdisable\tok\ncom.test.alreadydisabled\tdisabled\tskip\talready_disabled\ncom.test.willfail\tenabled\tdisable\tfail\ncom.test.absent\tabsent\tskip\tabsent\n"
+      },
+      {
+        "path": ".home/.cache/adb-toolkit/state/2456089509/20260101T000000Z.tsv",
+        "content": "# tx_id=20260101T000000Z timestamp=20260101T000000Z profile= serial_hash=1 manufacturer=TestCorp model=TestModel android_version=16 fingerprint=testcorp/test/16:16/TEST.240101.001/1234567:user/release-keys serial_hash=2456089509 user=0 list_name=test/mini list_sha256=deadbeef\ncom.test.willdisable\tenabled\tdisable\tok\ncom.test.alreadydisabled\tdisabled\tskip\talready_disabled\ncom.test.willfail\tenabled\tdisable\tfail\ncom.test.absent\tabsent\tskip\tabsent\n"
+      }
+    ],
+    "expected_exit_code": 4,
+    "expected_shim_log_not_contains": [
+      "shell\tpm\tenable"
+    ]
+  },
+  {
+    "name": "debloat-restore-invalid-package-refuses",
+    "adb_fixture": "debloat-device",
+    "command": [
+      "debloat",
+      "restore",
+      "latest",
+      "--yes"
+    ],
+    "pre_files": [
+      {
+        "path": ".home/Library/Caches/adb-toolkit/state/2456089509/20260101T000000Z.tsv",
+        "content": "# tx_id=20260101T000000Z timestamp=20260101T000000Z profile= serial_hash=2456089509 manufacturer=TestCorp model=TestModel android_version=16 fingerprint=testcorp/test/16:16/TEST.240101.001/1234567:user/release-keys user=0 list_name=test/mini list_sha256=deadbeef\ncom.test.a;reboot\tenabled\tdisable\tok\ncom.test.alreadydisabled\tdisabled\tskip\talready_disabled\ncom.test.willfail\tenabled\tdisable\tfail\ncom.test.absent\tabsent\tskip\tabsent\n"
+      },
+      {
+        "path": ".home/.cache/adb-toolkit/state/2456089509/20260101T000000Z.tsv",
+        "content": "# tx_id=20260101T000000Z timestamp=20260101T000000Z profile= serial_hash=2456089509 manufacturer=TestCorp model=TestModel android_version=16 fingerprint=testcorp/test/16:16/TEST.240101.001/1234567:user/release-keys user=0 list_name=test/mini list_sha256=deadbeef\ncom.test.a;reboot\tenabled\tdisable\tok\ncom.test.alreadydisabled\tdisabled\tskip\talready_disabled\ncom.test.willfail\tenabled\tdisable\tfail\ncom.test.absent\tabsent\tskip\tabsent\n"
+      }
+    ],
+    "expected_exit_code": 2,
+    "expected_shim_log_not_contains": [
+      "shell\tpm\tenable"
+    ]
+  }
+]

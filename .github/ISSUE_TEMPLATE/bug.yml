@@ -1,0 +1,69 @@
+name: Bug report
+description: Something in adb-toolkit isn't working as documented.
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for filing a bug! Please **redact any device serials, GUIDs,
+        IPs/MACs, or hostnames** from anything you paste below — see
+        [SECURITY.md](../../SECURITY.md) if this is instead a security
+        issue (use private reporting for those, not this form).
+  - type: textarea
+    id: command
+    attributes:
+      label: Exact command
+      description: The full command you ran, including all flags.
+      placeholder: "debloat apply samsung/oneui/safe --yes --json"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Actual output (stdout and stderr) and exit code
+      description: Redact serials/GUIDs/IPs/hostnames before pasting.
+      render: shell
+    validations:
+      required: true
+  - type: dropdown
+    id: implementation
+    attributes:
+      label: Which implementation?
+      options:
+        - bash (bin/)
+        - PowerShell (windows/)
+        - Both
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and version
+      placeholder: "macOS 15.4 / Ubuntu 24.04 / Windows 11 23H2"
+    validations:
+      required: true
+  - type: input
+    id: adb-version
+    attributes:
+      label: adb version (output of `adb --version`)
+    validations:
+      required: true
+  - type: input
+    id: ps-version
+    attributes:
+      label: PowerShell version (Windows only — $PSVersionTable.PSVersion)
+    validations:
+      required: false
+  - type: input
+    id: toolkit-version
+    attributes:
+      label: adb-toolkit version/commit
+    validations:
+      required: true

@@ -1,0 +1,51 @@
+# device.conf.example -- adb-toolkit device configuration.
+#
+# Copy this file to your OS config dir as `device.conf` (or run
+# `setup.sh` / `setup.ps1`, which writes it for you):
+#   macOS:   ~/Library/Application Support/adb-toolkit/device.conf
+#   Linux:   ${XDG_CONFIG_HOME:-~/.config}/adb-toolkit/device.conf
+#   Windows: %LOCALAPPDATA%\adb-toolkit\config\device.conf
+#
+# This file is parsed by a strict line-oriented parser -- never sourced or
+# eval'd. Only the six keys below are recognized; unknown keys, duplicate
+# keys, control characters, command-substitution syntax, and malformed
+# lines are all rejected. Allowed value characters: A-Za-z0-9._:/- only.
+# Blank lines and lines starting with `#` are ignored.
+#
+# All keys are optional -- fill in only what you need. Nothing here is
+# required for adb-toolkit to work if exactly one device is connected via
+# `adb devices`.
+
+# DEVICE_GUID -- the mDNS instance name adb prints for wireless-debugging
+# pairing (`adb mdns services`), e.g. "adb-<12-char-id>-<6-char-suffix>". Used to
+# pick the right device out of `adb mdns services` output when more than
+# one is advertised. Never hand-type this -- let `setup.sh`/`setup.ps1`
+# discover and write it for you.
+#DEVICE_GUID=
+
+# DEVICE_SERIAL -- a fixed adb target: either a USB serial (from `adb
+# devices`) or a host:port endpoint (from a prior `adb pair`/`adb connect`
+# over Wi-Fi). Takes precedence over device discovery when set.
+#DEVICE_SERIAL=
+
+# MODEL_TAG -- a free-form label for this device profile (e.g.
+# "model:PixelTestDevice"). Not used for device selection; reserved for
+# future display/logging use and for your own bookkeeping across multiple
+# device.conf profiles.
+#MODEL_TAG=
+
+# EXPECTED_MANUFACTURER -- expected `getprop ro.product.manufacturer`
+# value. Checked on every connect; a mismatch is a safety net against
+# accidentally targeting the wrong device (warns by default, hard-fails
+# with --strict or on mutating commands).
+#EXPECTED_MANUFACTURER=
+
+# EXPECTED_MODEL -- expected `getprop ro.product.model` value. Same
+# mismatch behavior as EXPECTED_MANUFACTURER above.
+#EXPECTED_MODEL=
+
+# EXPECTED_FINGERPRINT_PREFIX -- expected prefix of `getprop
+# ro.build.fingerprint` (build fingerprints are long and version-specific,
+# so only a stable leading prefix is matched). Same mismatch behavior as
+# EXPECTED_MANUFACTURER above.
+#EXPECTED_FINGERPRINT_PREFIX=

@@ -1,0 +1,32 @@
+[
+  {
+    "name": "pulldir-happy",
+    "adb_fixture": "one-wireless",
+    "command": ["adb-pull-dir", "/sdcard/DCIM", "out", "--json"],
+    "expected_exit_code": 0,
+    "expected_stdout_json_subset": {
+      "schema_version": "1.0",
+      "ok": true,
+      "result": { "remote": "/sdcard/DCIM", "file_count": 0, "bytes": 0 }
+    },
+    "expected_stdout_regex": "\"local_dir\":\"out/pulldir-[0-9]{8}-[0-9]{6}\""
+  },
+  {
+    "name": "pulldir-device-not-found",
+    "adb_fixture": "no-devices",
+    "command": ["adb-pull-dir", "/sdcard/DCIM"],
+    "expected_exit_code": 3
+  },
+  {
+    "name": "pulldir-missing-remote-arg",
+    "adb_fixture": "one-wireless",
+    "command": ["adb-pull-dir"],
+    "expected_exit_code": 2
+  },
+  {
+    "name": "pulldir-remote-pull-fails",
+    "adb_fixture": "one-wireless",
+    "command": ["adb-pull-dir", "/nope"],
+    "expected_exit_code": 5
+  }
+]

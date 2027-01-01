@@ -1,0 +1,6 @@
+device.conf
+*.last_endpoint
+captures/
+state/
+.DS_Store
+docs/superpowers/

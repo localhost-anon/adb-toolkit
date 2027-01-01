@@ -1,0 +1,21 @@
+### devices -l
+List of devices attached
+
+### mdns services
+List of discovered mdns services
+adb-TESTGUID-abcdef	_adb-tls-connect._tcp	192.168.1.60:41001
+
+### connect 192.168.1.60:41001
+connected to 192.168.1.60:41001
+
+### -s 192.168.1.60:41001 shell getprop ro.product.manufacturer
+TestCorp
+
+### -s 192.168.1.60:41001 shell getprop ro.product.model
+TestModel
+
+### -s 192.168.1.60:41001 shell getprop ro.build.version.release
+16
+
+### -s 192.168.1.60:41001 shell getprop ro.build.fingerprint
+testcorp/test/16:16/TEST.240101.001/1234567:user/release-keys

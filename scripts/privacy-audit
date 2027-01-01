@@ -1,0 +1,226 @@
+#!/usr/bin/env bash
+# scripts/privacy-audit — scan TRACKED files for personal-data patterns.
+#
+# Usage: scripts/privacy-audit
+# Exit codes: 0 = clean, 1 = findings reported on stdout, 2 = usage/env error.
+#
+# Scope: only files known to git (`git ls-files`) are scanned — untracked
+# and gitignored files are out of scope by design. docs/superpowers/ is
+# gitignored (see .gitignore) so it is already out of scope via git
+# ls-files; it is NOT special-cased here (see EXCLUDE_PATHS below) — if it
+# were ever accidentally tracked again, it must be scanned like anything
+# else, not silently skipped.
+#
+# Bash 3.2 compatible (macOS default /bin/bash). No associative arrays, no
+# `mapfile`, no `${var,,}`.
+set -u
+
+repo_root="$(cd "$(dirname "$(dirname "${BASH_SOURCE[0]}")")" && pwd)"
+cd "$repo_root" || exit 2
+
+if ! command -v git >/dev/null 2>&1; then
+  echo "privacy-audit: git not found" >&2
+  exit 2
+fi
+
+# --- allowlists (edit here to extend) --------------------------------------
+
+# Path prefixes / exact paths excluded from scanning entirely.
+#  - scripts/privacy-audit: this script necessarily contains the forbidden
+#    patterns verbatim (as regex source / literal identifiers to search
+#    for) — self-matches are a tooling artifact, not a finding.
+EXCLUDE_PATHS=(
+  "scripts/privacy-audit"
+)
+
+# adb GUID pattern: adb-[A-Z0-9]{10,}- ; this exact documented test value is
+# the only allowed match (used throughout tests/fixtures).
+ALLOWED_GUID="adb-TESTGUID-abcdef"
+
+# IPv4 addresses allowed to appear verbatim (test-net / loopback / any-addr).
+ALLOWED_IPS=(
+  "192.168.1.50"
+  "192.168.1.60"
+  "0.0.0.0"
+  "127.0.0.1"
+)
+
+# Email addresses allowed to appear verbatim (repo commit-author identity).
+ALLOWED_EMAILS=(
+  "localhost-anon@users.noreply.github.com"
+)
+
+# Binary artifact extensions with no shipped-file allowlist in v0.1.0 (any
+# tracked file matching is a finding). Extend this array, not the logic
+# below, if a future version needs to allow specific paths.
+BINARY_EXTS=(
+  "png"
+  "mp4"
+  "zip"
+  "apk"
+)
+BINARY_ALLOWLIST=(
+  # empty in v0.1.0 — add tracked paths here to exempt them
+)
+
+# --- helpers -----------------------------------------------------------
+
+findings=0
+
+report() {
+  # report <file> <description> <match>
+  echo "$1: $2: $3"
+  findings=$((findings + 1))
+}
+
+is_excluded_path() {
+  path="$1"
+  for prefix in "${EXCLUDE_PATHS[@]}"; do
+    case "$path" in
+      "$prefix"*) return 0 ;;
+    esac
+  done
+  return 1
+}
+
+in_list() {
+  needle="$1"
+  shift
+  for item in "$@"; do
+    if [ "$item" = "$needle" ]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Build the scan file list: tracked files, minus excluded path prefixes.
+tracked_files=""
+while IFS= read -r f; do
+  if is_excluded_path "$f"; then
+    continue
+  fi
+  # A path that cannot be opened was not scanned, so never pass it as clean.
+  if [ ! -r "$f" ] || [ ! -f "$f" ]; then
+    report "$f" "unreadable-path" "cannot scan this tracked path"
+    continue
+  fi
+  tracked_files="${tracked_files}${f}"$'\n'
+done <<EOF
+$(git -c core.quotePath=false ls-files)
+EOF
+
+# --- text pattern scans --------------------------------------------------
+# For each tracked file, skip binaries reported by `git grep`'s own binary
+# detection implicitly (grep -I), then apply each regex line by line so we
+# can filter out allowlisted exact matches per-hit rather than per-file.
+
+scan_pattern() {
+  # scan_pattern <label> <ere-regex>
+  label="$1"
+  regex="$2"
+  echo "$tracked_files" | while IFS= read -r f; do
+    [ -z "$f" ] && continue
+    [ -f "$f" ] || continue
+    grep -IEno "$regex" -- "$f" 2>/dev/null | while IFS=: read -r lineno match; do
+      printf '%s:%s:%s:%s\n' "$f" "$lineno" "$label" "$match"
+    done
+  done
+}
+
+# GUID pattern
+while IFS=: read -r f lineno label match; do
+  [ -z "$f" ] && continue
+  if [ "$match" = "$ALLOWED_GUID" ]; then
+    continue
+  fi
+  report "$f:$lineno" "$label" "$match"
+done <<EOF
+$(scan_pattern "adb-guid" 'adb-[A-Z0-9]{10,}-')
+EOF
+
+# MAC address
+while IFS=: read -r f lineno label match; do
+  [ -z "$f" ] && continue
+  report "$f:$lineno" "$label" "$match"
+done <<EOF
+$(scan_pattern "mac-address" '([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}')
+EOF
+
+# IPv4 address
+while IFS=: read -r f lineno label match; do
+  [ -z "$f" ] && continue
+  if in_list "$match" "${ALLOWED_IPS[@]}"; then
+    continue
+  fi
+  report "$f:$lineno" "$label" "$match"
+done <<EOF
+$(scan_pattern "ipv4-address" '([0-9]{1,3}\.){3}[0-9]{1,3}')
+EOF
+
+# Home paths
+while IFS=: read -r f lineno label match; do
+  [ -z "$f" ] && continue
+  report "$f:$lineno" "$label" "$match"
+done <<EOF
+$(scan_pattern "home-path" '/(Users|home)/[a-z]+')
+EOF
+
+# Email addresses
+while IFS=: read -r f lineno label match; do
+  [ -z "$f" ] && continue
+  if in_list "$match" "${ALLOWED_EMAILS[@]}"; then
+    continue
+  fi
+  report "$f:$lineno" "$label" "$match"
+done <<EOF
+$(scan_pattern "email-address" '[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}')
+EOF
+
+# Samsung-style device serial: R, a digit, then nine capitals or digits. Keep
+# this a generic shape. Never add a real serial here: this file is public.
+while IFS=: read -r f lineno label match; do
+  [ -z "$f" ] && continue
+  report "$f:$lineno" "$label" "$match"
+done <<EOF
+$(scan_pattern "device-serial" '\bR[0-9][A-Z0-9]{9}\b')
+EOF
+
+# Secret / token patterns
+while IFS=: read -r f lineno label match; do
+  [ -z "$f" ] && continue
+  report "$f:$lineno" "$label" "$match"
+done <<EOF
+$(scan_pattern "token" 'gho_[A-Za-z0-9]+|ghp_[A-Za-z0-9]+|AKIA[A-Z0-9]+|xox[bp]-[A-Za-z0-9-]+')
+EOF
+
+# --- binary artifact scan -------------------------------------------------
+
+binary_hits=$(echo "$tracked_files" | while IFS= read -r f; do
+  [ -z "$f" ] && continue
+  ext="${f##*.}"
+  [ "$ext" = "$f" ] && continue
+  for be in "${BINARY_EXTS[@]}"; do
+    if [ "$ext" = "$be" ]; then
+      if in_list "$f" "${BINARY_ALLOWLIST[@]+"${BINARY_ALLOWLIST[@]}"}"; then
+        continue
+      fi
+      echo "$f: binary-artifact: *.$ext not in allowlist"
+    fi
+  done
+done)
+binary_findings=0
+if [ -n "$binary_hits" ]; then
+  printf '%s\n' "$binary_hits"
+  binary_findings=$(printf '%s\n' "$binary_hits" | wc -l | tr -d ' ')
+fi
+
+total=$((findings + binary_findings))
+
+if [ "$total" -gt 0 ]; then
+  echo "privacy-audit: $total finding(s)" >&2
+  exit 1
+fi
+
+echo "privacy-audit: clean (0 findings)"
+exit 0

@@ -1,0 +1,47 @@
+[
+  {
+    "name": "shot-happy",
+    "adb_fixture": "one-wireless",
+    "command": ["adb-shot", "--outfile", "out.png", "--json"],
+    "expected_exit_code": 0,
+    "expected_stdout_json_subset": {
+      "schema_version": "1.0",
+      "ok": true,
+      "result": { "outfile": "out.png" }
+    },
+    "expected_output_file": { "path": "out.png", "min_bytes": 1 }
+  },
+  {
+    "name": "shot-default-outfile",
+    "adb_fixture": "one-wireless",
+    "command": ["adb-shot", "--json"],
+    "expected_exit_code": 0,
+    "expected_stdout_regex": "\"outfile\":\"[^\"]*shot-[0-9]{8}-[0-9]{6}\\.png\""
+  },
+  {
+    "name": "shot-device-not-found",
+    "adb_fixture": "no-devices",
+    "command": ["adb-shot", "--outfile", "out.png"],
+    "expected_exit_code": 3
+  },
+  {
+    "name": "shot-unexpected-arg",
+    "adb_fixture": "one-wireless",
+    "command": ["adb-shot", "extra-positional"],
+    "expected_exit_code": 2
+  },
+  {
+    "name": "shot-outfile-exists-no-force",
+    "adb_fixture": "one-wireless",
+    "pre_files": ["out.png"],
+    "command": ["adb-shot", "--outfile", "out.png"],
+    "expected_exit_code": 11
+  },
+  {
+    "name": "shot-outfile-exists-force",
+    "adb_fixture": "one-wireless",
+    "pre_files": ["out.png"],
+    "command": ["adb-shot", "--outfile", "out.png", "--force"],
+    "expected_exit_code": 0
+  }
+]

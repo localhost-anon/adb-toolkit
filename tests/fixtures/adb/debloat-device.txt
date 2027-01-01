@@ -1,0 +1,37 @@
+### devices -l
+List of devices attached
+TESTSERIAL01 device product:test model:TestModel device:test
+
+### -s TESTSERIAL01 shell getprop ro.product.manufacturer
+TestCorp
+
+### -s TESTSERIAL01 shell getprop ro.product.model
+TestModel
+
+### -s TESTSERIAL01 shell getprop ro.build.version.release
+16
+
+### -s TESTSERIAL01 shell getprop ro.build.fingerprint
+testcorp/test/16:16/TEST.240101.001/1234567:user/release-keys
+
+### -s TESTSERIAL01 shell pm list packages -d
+package:com.test.alreadydisabled
+
+### -s TESTSERIAL01 shell pm list packages -e
+package:com.test.willdisable
+package:com.test.willfail
+
+### -s TESTSERIAL01 shell pm disable-user --user 0 com.test.willdisable
+Package com.test.willdisable new state: disabled-user
+
+### -s TESTSERIAL01 shell pm disable-user --user 0 com.test.willfail
+Error: Package com.test.willfail could not be disabled
+
+### -s TESTSERIAL01 shell pm enable --user 0 com.test.willdisable
+Package com.test.willdisable new state: enabled
+
+### -s TESTSERIAL01 shell pm enable --user 0 com.test.willfail
+Package com.test.willfail new state: enabled
+
+### -s TESTSERIAL01 shell pm enable --user 0 com.test.alreadydisabled
+Package com.test.alreadydisabled new state: enabled

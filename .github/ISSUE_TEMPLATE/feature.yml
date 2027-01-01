@@ -1,0 +1,54 @@
+name: Feature request
+description: Suggest an addition or change to adb-toolkit.
+title: "[feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Scope check first, please.** adb-toolkit v0.1.0 is a public
+        **preview** of a deliberately **small, zero-extra-dependency ADB
+        toolkit** — wireless connect, app control, screenshot/record,
+        directory pull, and reversible per-device debloat lists. It is
+        *not* a GUI, a background daemon/service, a device-management
+        platform, or a general Android automation framework, and it isn't
+        Claude-Code-specific (it's a general-purpose CLI/scripting tool,
+        though it does aim to be easy for AI agents to drive via `--json`).
+
+        Multi-OEM/multi-device debloat lists are very welcome (see the
+        [debloat-list template](debloat-list.yml) instead if that's your
+        request). Features that grow the toolkit into a GUI app, a daemon,
+        or a general automation platform are likely **out of scope** and
+        will probably be declined — please say so up front if you're not
+        sure, and we'll tell you early rather than after you've written
+        code.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+    validations:
+      required: true
+  - type: dropdown
+    id: implementation
+    attributes:
+      label: Would this need changes to bash, PowerShell, or both?
+      description: adb-toolkit ships both implementations together — see CONTRIBUTING.md.
+      options:
+        - bash only (unusual — most behavior changes need both)
+        - PowerShell only (unusual — most behavior changes need both)
+        - Both
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false

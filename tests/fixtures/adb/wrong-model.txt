@@ -1,0 +1,11 @@
+### devices -l
+List of devices attached
+
+### mdns services
+List of discovered mdns services
+
+### connect 192.168.1.50:40001
+connected to 192.168.1.50:40001
+
+### -s 192.168.1.50:40001 shell getprop ro.product.model
+OtherModel

@@ -1,0 +1,5 @@
+### devices -l
+List of devices attached
+
+### mdns services
+List of discovered mdns services

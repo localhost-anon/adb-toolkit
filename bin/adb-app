@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# adb-app <launch|stop|info|list> [package] [common-flags] -- manage/query apps
+# on the resolved device. Exit codes: 0 ok, 2 usage, 3 device not found.
+set -u
+
+# shellcheck source=/dev/null
+source "$(dirname "$(realpath "$0")")/lib/common.sh"
+
+usage() {
+  cat <<'EOF'
+usage: adb-app <launch|stop|info> <package> [common-flags]
+       adb-app list [common-flags]
+EOF
+}
+
+atk_common_flags "$@"
+if [ "$ATK_HELP" = "1" ]; then
+  usage
+  exit 0
+fi
+if [ "$ATK_VERSION" = "1" ]; then
+  echo "adb-toolkit 0.1.0"
+  exit 0
+fi
+
+sub=${ATK_ARGS[0]:-}
+pkg=${ATK_ARGS[1]:-}
+
+case "$sub" in
+  launch | stop | info)
+    if [ -z "$pkg" ]; then
+      atk_die 2 USAGE "adb-app $sub requires a package argument"
+    fi
+    if ! atk_valid_package "$pkg"; then
+      atk_die 2 USAGE "invalid package name: $pkg"
+    fi
+    ;;
+  list) ;;
+  "")
+    atk_die 2 USAGE "adb-app requires a subcommand: launch|stop|info|list"
+    ;;
+  *)
+    atk_die 2 USAGE "unknown adb-app subcommand: $sub"
+    ;;
+esac
+
+if [ "${#ATK_ARGS[@]}" -gt 2 ]; then
+  atk_die 2 USAGE "adb-app: too many arguments"
+fi
+
+serial=$(atk_resolve_device)
+rc=$?
+if [ "$rc" -ne 0 ]; then
+  [ -n "$serial" ] && printf '%s\n' "$serial"
+  exit "$rc"
+fi
+
+case "$sub" in
+  launch)
+    "$ADB" -s "$serial" shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null
+    if [ "$ATK_JSON" = "1" ]; then
+      frag=$(printf '"result":{"action":"launch","package":"%s","serial":"%s"}' \
+        "$(atk_json_escape "$pkg")" "$(atk_json_escape "$serial")")
+      atk_emit_json "app" true "$frag"
+    else
+      echo "launched: $pkg"
+    fi
+    ;;
+  stop)
+    "$ADB" -s "$serial" shell am force-stop "$pkg" >/dev/null
+    if [ "$ATK_JSON" = "1" ]; then
+      frag=$(printf '"result":{"action":"stop","package":"%s","serial":"%s"}' \
+        "$(atk_json_escape "$pkg")" "$(atk_json_escape "$serial")")
+      atk_emit_json "app" true "$frag"
+    else
+      echo "stopped: $pkg"
+    fi
+    ;;
+  info)
+    dump=$("$ADB" -s "$serial" shell dumpsys package "$pkg" 2>/dev/null)
+    version_name=$(printf '%s' "$dump" | grep -m1 'versionName=' | sed 's/^[[:space:]]*//')
+    if [ "$ATK_JSON" = "1" ]; then
+      frag=$(printf '"result":{"action":"info","package":"%s","serial":"%s","details":"%s"}' \
+        "$(atk_json_escape "$pkg")" "$(atk_json_escape "$serial")" \
+        "$(atk_json_escape "$version_name")")
+      atk_emit_json "app" true "$frag"
+    else
+      echo "$version_name"
+    fi
+    ;;
+  list)
+    pkgs=$("$ADB" -s "$serial" shell pm list packages -3 2>/dev/null | sed 's/^package://')
+    if [ "$ATK_JSON" = "1" ]; then
+      items=""
+      while IFS= read -r p; do
+        [ -z "$p" ] && continue
+        esc=$(atk_json_escape "$p")
+        if [ -z "$items" ]; then items="\"$esc\""; else items="$items,\"$esc\""; fi
+      done <<EOF
+$pkgs
+EOF
+      frag=$(printf '"result":{"action":"list","serial":"%s","packages":[%s]}' \
+        "$(atk_json_escape "$serial")" "$items")
+      atk_emit_json "app" true "$frag"
+    else
+      printf '%s\n' "$pkgs"
+    fi
+    ;;
+esac

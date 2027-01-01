@@ -1,0 +1,90 @@
+[
+  {
+    "name": "connect-happy-json",
+    "adb_fixture": "one-wireless",
+    "command": [
+      "adb-connect",
+      "--json"
+    ],
+    "expected_exit_code": 0,
+    "expected_stdout_json_subset": {
+      "schema_version": "1.0",
+      "ok": true,
+      "result": {
+        "serial": "192.168.1.50:40001",
+        "manufacturer": "TestCorp",
+        "model": "TestModel",
+        "android_version": "16"
+      }
+    }
+  },
+  {
+    "name": "connect-device-not-found",
+    "adb_fixture": "no-devices",
+    "command": [
+      "adb-connect"
+    ],
+    "expected_exit_code": 3
+  },
+  {
+    "name": "connect-invalid-profile",
+    "adb_fixture": "one-wireless",
+    "command": [
+      "adb-connect",
+      "--profile",
+      "../bad"
+    ],
+    "expected_exit_code": 2
+  },
+  {
+    "name": "connect-identity-mismatch-strict",
+    "adb_fixture": "wrong-model",
+    "pre_files": [
+      {
+        "path": "device.conf",
+        "content": "EXPECTED_MODEL=TestModel\n"
+      }
+    ],
+    "command": [
+      "adb-connect",
+      "--config",
+      "device.conf",
+      "--serial",
+      "192.168.1.50:40001",
+      "--strict"
+    ],
+    "expected_exit_code": 4
+  },
+  {
+    "name": "connect-two-devices-ambiguous",
+    "adb_fixture": "two-devices",
+    "command": [
+      "adb-connect"
+    ],
+    "expected_exit_code": 3,
+    "expected_shim_log_not_contains": [
+      "connect\t"
+    ]
+  },
+  {
+    "name": "connect-two-wireless-services-ambiguous",
+    "adb_fixture": "two-mdns",
+    "command": [
+      "adb-connect"
+    ],
+    "expected_exit_code": 3,
+    "expected_shim_log_not_contains": [
+      "connect\t"
+    ]
+  },
+  {
+    "name": "connect-missing-profile-refuses",
+    "adb_fixture": "one-wireless",
+    "command": [
+      "adb-connect",
+      "--profile",
+      "nosuch"
+    ],
+    "expected_exit_code": 2
+  }
+]

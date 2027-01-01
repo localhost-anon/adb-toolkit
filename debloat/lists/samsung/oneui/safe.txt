@@ -1,0 +1,82 @@
+# Samsung OneUI "safe" debloat list.
+#
+# Format: one package per line. A '#' comment line directly above a package
+# documents what it is and the effect of disabling it via `pm disable-user`.
+# Disabling (not uninstalling) is reversible via `debloat.sh restore`.
+#
+# Only packages that could be confidently annotated were included; the
+# source reference list may contain other entries that were intentionally
+# excluded here.
+
+# Facebook app (com.facebook.katana). Preinstalled/carrier-bundled Facebook
+# client. Disabling removes the app and its launcher icon; no OS function
+# depends on it.
+com.facebook.katana
+
+# Facebook App Manager. Companion updater/installer service for the bundled
+# Facebook app family. Disabling stops it from silently reinstalling/updating
+# Facebook apps in the background; safe once com.facebook.katana is disabled.
+com.facebook.appmanager
+
+# Facebook Services. Shared background service (analytics/sync) used by the
+# bundled Facebook app family. Disabling has no effect on non-Facebook apps.
+com.facebook.services
+
+# Facebook System app / core integration package bundled by the carrier/OEM.
+# Disabling removes remaining Facebook OS-level hooks; no other app depends
+# on it.
+com.facebook.system
+
+# Bixby voice assistant agent. Handles the Bixby wake-word/voice-command
+# backend. Disabling stops Bixby voice functionality; the Bixby key (if
+# remapped) and other Samsung features are unaffected.
+com.samsung.android.bixby.agent
+
+# Bixby wake-up listener. Background service that listens for the Bixby
+# wake phrase. Disabling stops "Hi Bixby" hands-free activation only.
+com.samsung.android.bixby.wakeup
+
+# Samsung Vision Intelligence. Powers Bixby Vision's image-recognition
+# (camera-based object/text lookup) features. Disabling removes Bixby
+# Vision entry points from Camera/Gallery; core camera capture is unaffected.
+com.samsung.android.visionintelligence
+
+# Bixby Vision framework. Supporting framework/library for Bixby Vision.
+# Disabling alongside visionintelligence fully removes Bixby Vision without
+# affecting standard camera or gallery functionality.
+com.samsung.android.bixbyvision.framework
+
+# Samsung Tips app. Shows onboarding tips/"Tip of the day" notifications and
+# a Tips widget. Purely informational; disabling removes tips notifications
+# and the Tips app icon with no functional loss.
+com.samsung.android.app.tips
+
+# Share Live. Samsung's live screen-sharing-while-on-a-call feature.
+# Disabling removes the Share Live option from the share sheet/call screen;
+# standard screen sharing/casting via other apps is unaffected.
+com.samsung.android.app.sharelive
+
+# Samsung Kids installer. Bootstrap/installer component for the Samsung Kids
+# app (parental-control mode). Disabling prevents Samsung Kids from being
+# auto-installed/updated; irrelevant if Samsung Kids mode is never used.
+com.samsung.android.kidsinstaller
+
+# Netflix (preinstalled). Carrier/OEM-bundled Netflix client. Disabling
+# removes the preinstalled app and its launcher icon; Netflix can still be
+# reinstalled from the Play Store if desired.
+com.netflix.mediaclient
+
+# Spotify (preinstalled). Carrier/OEM-bundled Spotify client. Disabling
+# removes the preinstalled app and its launcher icon; Spotify can still be
+# reinstalled from the Play Store if desired.
+com.spotify.music
+
+# Google Play Movies & TV (legacy). Deprecated Google video app bundled on
+# many OEM images. Disabling removes its launcher icon; unrelated to
+# YouTube or other Google video functionality.
+com.google.android.videos
+
+# Google Duo / Tachyon (now merged into Google Meet). Preinstalled video
+# calling app. Disabling removes its launcher icon and background presence;
+# does not affect other calling/messaging apps.
+com.google.android.apps.tachyon
