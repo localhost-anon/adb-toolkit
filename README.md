@@ -9,6 +9,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
   <a href="https://github.com/localhost-anon/adb-toolkit/stargazers"><img src="https://img.shields.io/github/stars/localhost-anon/adb-toolkit?style=flat&logo=github" alt="GitHub stars"></a>
   <a href="https://github.com/localhost-anon/adb-toolkit/network/members"><img src="https://img.shields.io/github/forks/localhost-anon/adb-toolkit?style=flat&logo=github" alt="GitHub forks"></a>
+  <a href="https://github.com/localhost-anon/adb-toolkit/releases/latest"><img src="https://img.shields.io/github/v/release/localhost-anon/adb-toolkit?logo=github" alt="Latest release"></a>
   <a href="https://github.com/localhost-anon/adb-toolkit/commits/main"><img src="https://img.shields.io/github/last-commit/localhost-anon/adb-toolkit?logo=github" alt="Last commit"></a>
   <br>
   <a href="https://github.com/localhost-anon/adb-toolkit/actions/workflows/ci.yml"><img src="https://github.com/localhost-anon/adb-toolkit/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
@@ -27,6 +28,22 @@
   <a href="#privacy">Privacy</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
+
+<p align="center">
+  <img src="docs/demo.gif" width="800" alt="Terminal demo: connect, preview a debloat list, apply it and restore it">
+  <br>
+  <sub>Recorded with a simulated device (the fake <code>adb</code> in <code>tests/shim</code>).</sub>
+</p>
+
+**Quick install** (macOS, Linux; for Windows see [Quickstart](#quickstart)):
+
+```bash
+git clone https://github.com/localhost-anon/adb-toolkit.git
+cd adb-toolkit
+./setup.sh --check
+export PATH="$PWD/bin:$PATH"
+adb-connect
+```
 
 A small set of scripted ADB helpers — wireless connect, app control,
 screenshot, screen-record, directory pull — plus curated, per-device
